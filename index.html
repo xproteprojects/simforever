@@ -64,6 +64,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:12px}
 .fig1 b{display:block;font-size:22px;white-space:nowrap}.fig1 span{font-size:14px;color:var(--mute)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btnlink{display:inline-flex;align-items:center;font:600 16px "Source Sans 3",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--edge);background:var(--btn);color:var(--ink);text-decoration:none}.btnlink:hover{filter:brightness(1.15)}
 .prog{height:6px;background:var(--well);border-radius:3px;margin-top:12px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .15s}
 .row{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border:0}
@@ -177,7 +178,7 @@ button.pic{cursor:pointer;width:46px;height:46px;border-color:#c9a95c;border-rad
     <h2><span class="step" aria-hidden="true">1</span>Importa tu personaje</h2>
     <label for="imp">Exporta tu personaje con el addon WoWSims Exporter y pega aquí el texto</label>
     <textarea id="imp" placeholder="Pega aquí la exportación de WoWSims Exporter:&#10;{&quot;class&quot;:&quot;druid&quot;,&quot;flavor&quot;:&quot;forever&quot;,&quot;gear&quot;:{…},&quot;talents&quot;:&quot;…&quot;}"></textarea>
-    <div class="actions"><button class="main" id="bImp">Leer exportación</button></div>
+    <div class="actions"><button class="main" id="bImp">Leer exportación</button><a class="btnlink" href="https://www.curseforge.com/wow/addons/wowsimsexporter" target="_blank" rel="noopener noreferrer">Instalar WoWSims Exporter</a></div>
     <div class="status" id="impMsg">La clase, el equipo y los talentos salen de la exportación. Al leerla aparecen las opciones de la simulación.</div>
   </div>
 
