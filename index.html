@@ -86,7 +86,7 @@ footer{padding:0 max(3vw,16px) 32px;max-width:1500px;margin:0 auto;color:var(--m
 .bsq.rec::before{content:"★";position:absolute;left:-6px;bottom:-6px;z-index:1;width:18px;height:18px;border-radius:50%;background:var(--nat);color:#0d0a07;font:700 11px/18px sans-serif;text-align:center}
 .sqs{row-gap:16px;padding-top:6px}
 .encdet{margin-top:14px}
-#consc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}#consc .cgrp+.cgrp{margin-top:0}
+#consc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:14px 20px}#consc .cgrp.wide{grid-column:1/-1}#consc .cgrp+.cgrp{margin-top:0}
 .tablist{display:flex;gap:4px;border-bottom:1px solid var(--edge);margin:-4px -4px 16px;overflow-x:auto}
 .tablist button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:44px;padding:0 14px;color:var(--mute);white-space:nowrap}
 .tablist button[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
@@ -2678,7 +2678,7 @@ function render() {
   updSum();
   const sq = (pre, k, name, on, tt) => { const g = GAIN[pre + '_' + k]; return `<label class="bsq${(pre === 'k' && recCons && recCons[k]) || (pre === 'b' && recBuffs && recBuffs[k]) ? ' rec' : ''}" for="${pre}_${k}" data-tt="${tt}" aria-label="${name}"><input type="checkbox" id="${pre}_${k}" ${on ? 'checked' : ''}>${ICONIMG[k] ? `<img src="${ICONIMG[k]}" alt="">` : `<span class="bq">${name[0]}</span>`}</label>`; };
   $('buffs').innerHTML = BGROUPS.filter(([ks]) => bVis().some(x => ks.includes(x[0]))).map(([ks, label, rule]) => `<div class="cgrp"><h3>${label}<span>${rule}</span></h3><div class="sqs">` + bVis().filter(x => ks.includes(x[0])).map(b => sq('b', b[0], b[1], S.buffs[b[0]], 'b' + b[0])).join('') + '</div></div>').join('');
-  $('consc').innerHTML = CGROUPS.filter(([gs]) => cVis().some(x => gs.includes(x[2]))).map(([gs, label, rule]) => `<div class="cgrp"><h3>${label}<span>${rule}</span></h3><div class="sqs">` + cVis().filter(x => gs.includes(x[2])).map(x => sq('k', x[0], x[1], S.cons[x[0]], 'k' + x[0])).join('') + '</div></div>').join('');
+  $('consc').innerHTML = CGROUPS.filter(([gs]) => cVis().some(x => gs.includes(x[2]))).map(([gs, label, rule]) => `<div class="cgrp${gs.includes('elixir') ? ' wide' : ''}"><h3>${label}<span>${rule}</span></h3><div class="sqs">` + cVis().filter(x => gs.includes(x[2])).map(x => sq('k', x[0], x[1], S.cons[x[0]], 'k' + x[0])).join('') + '</div></div>').join('');
   $('rotc').innerHTML = ROT.map(b => `<label class="chip" for="r_${b[0]}"><input type="checkbox" id="r_${b[0]}" ${S.rot[b[0]]?'checked':''}>${b[1]}</label>`).join('');
   $('tal').innerHTML = TAL.map(t => `<label for="t_${t[0]}">${t[1]}<input type="number" step="any" id="t_${t[0]}" value="${S.tal[t[0]]}"></label>`).join('');
   $('spt').innerHTML = '<tr><th>Hechizo</th>' + SPF.map(f => `<th>${f[1]}</th>`).join('') + '</tr>' + Object.keys(S.spells).map(k => `<tr><td>${SPX[k].name}</td>` + SPF.map(f => `<td>${S.spells[k][f[0]] === undefined ? '' : `<input type="number" step="any" id="p_${k}_${f[0]}" aria-label="${SPX[k].name} ${f[1]}" value="${S.spells[k][f[0]]}">`}</td>`).join('') + '</tr>').join('');
