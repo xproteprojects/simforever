@@ -11,5 +11,8 @@ Simulador de DPS y pesos de estadísticas para **WoW Forever**, con el motor de 
 
 16 especializaciones de 9 clases. Todo se calcula en tu navegador; no se envía nada a ningún servidor.
 
+## Créditos
+Creado por **xprote**. Gracias a [WoWSims](https://github.com/wowsims/forever) por el motor de simulación y los datos.
+
 ## Contenido del repositorio
 Solo la web ya generada (se publica con GitHub Pages desde la rama `main`): `index.html`, el código (`app-*.js`), el motor (`motor-*.wasm.gz`, `wasm_exec-*.js`) y los iconos (`iconos-*.jpg`). No editar a mano: se sobrescribe en cada publicación.
