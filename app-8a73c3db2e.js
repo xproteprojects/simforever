@@ -1791,7 +1791,7 @@ function render() {
   $('trk').innerHTML = ['trinket1','trinket2'].map(sl => { const id = (S.equip || {})[sl]; if (!id) return null; const tr = TRINKETS[id], it = (S.items || []).find(x => x.slot === sl), q = IQ[id] || 1, img = IIMG[IICON[id]] || IIMG.inv_misc_questionmark;
     const nm = esc((S.trinketNames || {})[sl] || (tr && tr.n) || (it && it.name) || ('id ' + id)), d = tr ? tr.d.replace(/^uso: /, '') : 'Sin efecto de uso: sus estadísticas ya van en el equipo';
     return `<div class="trow"><span class="gsq" style="--q:${QC[q] || '#9d9d9d'}"${it ? ` tabindex="0" data-tt="i${S.items.indexOf(it)}"` : ''}><img src="${img}" alt=""></span><div><div class="tnm" style="color:${QC[q] || '#fff'}">${nm}</div><div class="sub">${tr ? 'Uso: ' : ''}${esc(d)}</div></div><span class="tag${tr ? ' on' : ''}">${tr ? 'Se simula' : 'Pasivo'}</span></div>`; }).filter(Boolean).join('');
-  $('stats').innerHTML = STATS.map(s => `<label for="s_${s[0]}">${s[1]}<input type="number" step="any" id="s_${s[0]}" value="${S.stats[s[0]]}"></label>`).join('');
+  $('stats').innerHTML = STATS.map(s => `<label for="s_${s[0]}">${s[1]}<input type="hidden" id="s_${s[0]}" value="${S.stats[s[0]]}"></label>`).join('');
   updSum();
   const sq = (pre, k, name, on, tt) => { const g = GAIN[pre + '_' + k]; return `<label class="bsq${(pre === 'k' && recCons && recCons[k]) || (pre === 'b' && recBuffs && recBuffs[k]) ? ' rec' : ''}" for="${pre}_${k}" data-tt="${tt}" aria-label="${name}"><input type="checkbox" id="${pre}_${k}" ${on ? 'checked' : ''}>${ICONIMG[k] ? `<img src="${ICONIMG[k]}" alt="">` : `<span class="bq">${name[0]}</span>`}</label>`; };
   $('buffs').innerHTML = BGROUPS.filter(([ks]) => bVis().some(x => ks.includes(x[0]))).map(([ks, label, rule]) => `<div class="cgrp"><h3>${label}<span>${rule}</span></h3><div class="sqs">` + bVis().filter(x => ks.includes(x[0])).map(b => sq('b', b[0], b[1], S.buffs[b[0]], 'b' + b[0])).join('') + '</div></div>').join('');
@@ -1837,21 +1837,45 @@ function updBars() { if (typeof config !== 'function') return; let g, gb, st; tr
   const split = (a, b2, c2, fmt) => { const p = [`equipo ${fmt(a)}`]; if (b2 - a > 0.05) p.push(`buffs +${fmt(b2 - a)}`); if (c2 - b2 > 0.05) p.push(`consumibles +${fmt(c2 - b2)}`); return p.join(' · '); };
   const hit = Math.min(g.hit, 99), capped = hit >= cap, one = v => [v, v, v];
   if (isMel()) { const mcap = 8, mh = Math.min(g.hit, 99), ok = mh >= mcap;
-    $('cbars').innerHTML = bar('Golpe', one(g.hit), mcap, `${f1(mh)} % / ${mcap} %`, ok ? 'ok' : 'hit', ok ? 'Tope de habilidades alcanzado contra un jefe' : `Te falta un ${f1(mcap - mh)} % (${f0((mcap - mh) * 10)} de índice) para el tope de habilidades contra un jefe`)
-      + bar('Crítico', [g.critEff, gb.critEff, st.critEff], 40, `${f1(st.critEff)} %`, 'crit', split(g.critEff, gb.critEff, st.critEff, v => f1(v) + ' %'))
-      + bar(SPC.ranged ? 'Poder de ataque a distancia' : 'Poder de ataque', [g.ap, gb.ap, st.ap], 3000, f0(st.ap), 'mana', split(g.ap, gb.ap, st.ap, f0));
     const db = deltaTxt(g, gb), dc = deltaTxt(gb, st);
     $('buffStat').innerHTML = db.length ? `<b>Lo marcado te da:</b> ${db.join(' · ')}` : 'Sin buffs marcados.';
     $('consStat').innerHTML = dc.length ? `<b>Lo marcado te da:</b> ${dc.join(' · ')}` : (Object.values(S.cons || {}).some(Boolean) ? '<b>Lo marcado</b> no sube estadísticas fijas: mejora el arma o da daño durante el combate.' : 'Sin consumibles marcados.');
     return; }
-  $('cbars').innerHTML = bar('Golpe', one(g.hit), cap, `${f1(hit)} % / ${cap} %`, capped ? 'ok' : 'hit', (capped ? 'Tope alcanzado contra este objetivo' : `Te falta un ${f1(cap - hit)} % (${f0((cap - hit) * 10)} de índice) para el tope contra nivel ${S.tlvl}`))
-    + bar('Crítico', one(g.crit), 40, `${f1(g.crit)} %`, 'crit', SPC.critSub())
-    + bar('Maná', one(g.mana), 10000, f0(g.mana), 'mana', `${f1(reg(g))} por segundo sin lanzar`);
   const db = deltaTxt(g, gb), dc = deltaTxt(gb, st);
   $('buffStat').innerHTML = db.length ? `<b>Lo marcado te da:</b> ${db.join(' · ')}` : 'Sin buffs marcados.';
   $('consStat').innerHTML = dc.length ? `<b>Lo marcado te da:</b> ${dc.join(' · ')}` : (Object.values(S.cons || {}).some(Boolean) ? '<b>Lo marcado</b> no sube estadísticas fijas: da maná o daño durante el combate.' : 'Sin consumibles marcados.');
 }
-function updSum() { updBars(); const st = S.stats; $('ssum').textContent = SPC.ranged ? `· ${f0(st.agi || 0)} agilidad · ${f0(st.rap || 0)} poder de ataque a distancia · ${f0(st.int || 0)} intelecto · ${f1((st.crit || 0) / 14)} % crítico · ${f1((st.hit || 0) / 10)} % golpe (del equipo)` : isMel() ? `· ${f0(st.str || 0)} fuerza · ${f0(st.agi || 0)} agilidad · ${f0((st.ap || 0) + (CUR === 'feral' ? st.fap || 0 : 0))} poder de ataque · ${f1((st.crit || 0) / 14)} % crítico · ${f1((st.hit || 0) / 10)} % golpe (del equipo)` : `· ${f0(st.int)} intelecto · ${f0(st.sp)} poder con hechizos · ${f1(st.crit / 14)} % crítico · ${f1(st.hit / 10)} % golpe (del equipo)`; }
+function updSum() { updBars(); statSum(); }
+// Resumen de la hoja de personaje: lo calcula WoWSims con el equipo y los talentos, sin buffs ni consumibles.
+let sumKey = '', sumTmr = 0;
+function statSum() {
+  if (S.blank) { $('ssum').innerHTML = ''; return; }
+  let c; const sb = S.buffs; S.buffs = {}; try { c = config(null, {}); } finally { S.buffs = sb; }
+  const q = wsRequest(c, 1, 1); q.raid.parties[0].players[0].consumables = {};
+  const key = CUR + JSON.stringify(q.raid); if (key === sumKey) return; sumKey = key;
+  if (!$('ssum').innerHTML) $('ssum').innerHTML = '<p class="sub">Calculando…</p>';
+  clearTimeout(sumTmr); sumTmr = setTimeout(async () => { try { await WS.init(); const out = await WS.stats({ raid: q.raid, encounter: q.encounter }); if (out.errorResult) throw new Error(out.errorResult); if (key === sumKey) renderSum(out.raidStats.parties[0].players[0].finalStats || {}); } catch (e) { if (key === sumKey) $('ssum').innerHTML = ''; } }, 150);
+}
+function renderSum(fs) {
+  const s = fs.stats || [], ps = fs.pseudoStats || [], mel = isMel(), rg = SPC.ranged, L = [];
+  const add = (lab, v, sub) => L.push(`<div class="st1"><span title="${lab}"><em>${lab}</em>${sub ? `<i>${sub}</i>` : ''}</span><b>${v}</b></div>`);
+  const pc = v => f1(v || 0) + ' %';
+  if (mel) {
+    add('Fuerza', f0(s[0] || 0)); add('Agilidad', f0(s[1] || 0));
+    add(rg ? 'Poder a distancia' : 'Poder de ataque', f0(s[rg ? 15 : 14] || 0));
+    add('Crítico', pc(ps[rg ? 25 : 14])); add('Golpe', pc(ps[rg ? 24 : 12]), 'tope 8 %');
+    if (!rg && ps[27] > 0) add('Pericia', pc(ps[27]));
+    if (SPC.mana || rg) { add('Intelecto', f0(s[3] || 0)); add('Maná', f0(s[30] || 0)); }
+  } else {
+    const cap = 99 - ({ 60: 96, 61: 95, 62: 94, 63: 83 }[S.tlvl] || 83);
+    add('Intelecto', f0(s[3] || 0)); add('Espíritu', f0(s[13] || 0)); add('Poder con hechizos', f0(s[5] || 0));
+    [[6, 'Poder arcano'], [7, 'Poder de fuego'], [8, 'Poder de Escarcha'], [9, 'Poder sagrado'], [10, 'Poder de naturaleza'], [11, 'Poder de las Sombras']].forEach(([i, n]) => { if (s[i] > 0) add(n, '+' + f0(s[i])); });
+    add('Crítico', pc(ps[15])); add('Golpe', pc(ps[13]), 'tope ' + cap + ' %');
+    if (ps[22] > 0) add('Celeridad', pc(ps[22]));
+    add('Maná', f0(s[30] || 0)); if (s[12] > 0) add('Penetración', f0(s[12]));
+  }
+  $('ssum').innerHTML = L.join('');
+}
 function read() {
   STATS.forEach(s => S.stats[s[0]] = num($('s_' + s[0]).value));
   bVis().forEach(b => S.buffs[b[0]] = $('b_' + b[0]).checked ? 1 : 0);
