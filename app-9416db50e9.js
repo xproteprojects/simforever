@@ -1785,6 +1785,7 @@ function render() {
   const tp = talPoints(), pts = tp.map(l => l.reduce((x, y) => x + y, 0));
   $('talSum').textContent = TREES.map((t, i) => `${t[0]} ${pts[i]}`).join(' · ');
   $('talv').innerHTML = TREES.map((t, i) => t[1].map((x, j) => [x, tp[i][j], i, j]).filter(p => p[1] > 0).sort((a, b) => a[0][1] - b[0][1] || a[0][2] - b[0][2])).filter(l => l.length).map(l => `<div class="tree">${l.map(([x, p, i, j]) => `<span class="tn tsm ${p >= x[3] ? 'on max' : 'on'}" tabindex="0" data-tt="t${i}_${j}" aria-label="${x[0]}: ${p} de ${x[3]} puntos"><img src="${TICON[x[4]]}" alt=""><span>${p}/${x[3]}</span></span>`).join('')}</div>`).join('');
+  talGap();
   const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   $('gearv').innerHTML = (S.items || []).map(it => { const q = IQ[it.id] || 1, img = IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark, lab = `${SLOTN[it.slot] || it.slot}: ${it.name}${it.ilvl ? ', nivel de objeto ' + it.ilvl : ''}`;
     return `<span class="gsq" tabindex="0" data-tt="i${S.items.indexOf(it)}" aria-label="${esc(SLOTN[it.slot] || it.slot)}: ${esc(it.name)}" style="--q:${QC[q] || '#9d9d9d'}"><img src="${img}" alt=""><span>${it.ilvl ? esc(it.ilvl) : ''}</span></span>`; }).join('') || '<p class="sub">Importa tu personaje para ver el equipo.</p>';
@@ -1807,6 +1808,11 @@ function render() {
   $('enc').value = S.enc; $('encBox').hidden = S.enc !== 'onyxia';
   $('dur').value = S.dur; $('tlvl').value = S.tlvl; $('filler').value = S.filler; $('iters').value = S.iters;
 }
+// Hueco entre árboles de talentos solo si el siguiente árbol sigue en la misma línea; si salta de línea, empieza pegado a la izquierda.
+function talGap() { const v = $('talv'); if (!v.offsetWidth) return; v.querySelectorAll('.tbr').forEach(e => e.remove());
+  v.querySelectorAll('.tree+.tree .tn:first-child').forEach(f => { f.style.marginLeft = ''; const pv = f.parentElement.previousElementSibling.lastElementChild;
+    if (pv && f.offsetTop > pv.offsetTop + 2) { const br = document.createElement('span'); br.className = 'tbr'; f.before(br); f.style.marginLeft = '0'; } }); }
+if (window.ResizeObserver) new ResizeObserver(() => talGap()).observe($('talv'));
 function talPoints() { const parts = String(S.talStr || TALDEF).split('-'); return TREES.map((t, i) => t[1].map((x, j) => Math.min(x[3], +((parts[i] || '')[j] || 0)))); }
 function renderTree() {
   const tp = talPoints();
