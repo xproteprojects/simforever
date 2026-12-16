@@ -2207,7 +2207,7 @@ async function runWeights() {
     const nm = String((S.who || {}).name || 'Simulador').replace(/[;,=]/g, '');
     lastFlb = `FLB1;${FLBC[SPC.cls]};${FLBS[CUR]};${flbSetup()};60:${out.join(',')};${nm}`; }
   $('wAct').hidden = false; $('copyMsg').textContent = '';
-  $('wTitle').textContent = 'Pesos de estadísticas · la que más vale: ' + sorted[0].label.toLowerCase();
+  $('wTitle').textContent = 'Cuánto vale cada estadística · la que más: ' + sorted[0].label.toLowerCase();
   setBusy(false);
 }
 const STK = { 21: 'exp', 15: 'rap', 0: 'str', 1: 'agi', 14: 'ap', 16: 'fap', 20: 'arp', 9: 'holy', 3: 'int', 13: 'spi', 5: 'sp', 6: 'arc', 7: 'fire', 8: 'frost', 10: 'nat', 11: 'shadow', 12: 'pen', 17: 'hit', 18: 'crit', 19: 'haste', 31: 'mp5' };
@@ -2610,7 +2610,7 @@ function applySpec(k) {
   S = loadS(); Object.keys(GAIN).forEach(x => delete GAIN[x]); recCons = null; recBuffs = null; lastMana = null;
   document.body.classList.add('nores');   $('dps').textContent = '–'; $('stDps').textContent = '–'; $('figs').innerHTML = ''; $('brk').innerHTML = ''; $('meta').textContent = ''; $('mana').innerHTML = '';
   $('wts').innerHTML = '<p class="sub">Pulsa «Simular pesos». Se simula tu personaje con un poco más de cada estadística y se compara el DPS. El ' + WTS[0].label.toLowerCase() + ' vale 1.</p>'; $('wAct').hidden = true; $('wTitle').textContent = 'Pesos de estadísticas';
-  $('rots').innerHTML = '<p class="sub">Pulsa «Simular rotaciones» para simular cada opción con tu configuración.</p>'; $('rTitle').textContent = 'Recomendaciones de rotación';
+  $('rots').innerHTML = '<p class="sub">Pulsa «Simular rotaciones» para simular cada opción con tu configuración.</p>'; $('rTitle').textContent = 'Mejor rotación';
   $('bConsApply').hidden = true;
 }
 $('specNav').addEventListener('click', e => { const b = e.target.closest('[data-spec]'); if (!b || busy || b.dataset.spec === CUR) return; applySpec(b.dataset.spec); render(); setStale(false); });
