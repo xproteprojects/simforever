@@ -2089,8 +2089,8 @@ function oScore(d) {
     + pc * 1.8 + ph * 2.5 + (s[19] || 0) * 2 + ((s[21] || 0) + (p[27] || 0) * 10) * 2 + (s[20] || 0) * .3 + (d.t === 13 && cls !== 'druid' ? wd * 14 : 0) + (s[5] || 0) * (SPC.mana ? .4 : 0) + (s[3] || 0) * (SPC.mana ? .2 : 0);
 }
 // Objetos que el personaje puede llevar en un hueco (disponibles en Forever, de calidad rara o mejor y de nivel alto).
-function oCands(slot) {
-  const cls = SPC.cls, cid = OCLS[cls], IT = S.items || [], mh = IT.find(x => x.slot === 'main_hand'), mhd = mh && ISTAT[mh.id];
+function oCands(slot, mhId) {
+  const cls = SPC.cls, cid = OCLS[cls], IT = S.items || [], mh = IT.find(x => x.slot === 'main_hand'), mhd = ISTAT[mhId || (mh && mh.id)];
   const other = slot === 'finger1' ? 'finger2' : slot === 'finger2' ? 'finger1' : slot === 'trinket1' ? 'trinket2' : slot === 'trinket2' ? 'trinket1' : null, oid = other && (IT.find(x => x.slot === other) || {}).id;
   const dw = ['warrior', 'rogue', 'hunter'].includes(cls) || (cls === 'shaman' && CUR === 'enh');
   const ok = d => {
@@ -2105,9 +2105,19 @@ function oCands(slot) {
     out.push({ id: +k, d, sc: oScore(d) }); }
   return out;
 }
-function oFill() { const sel = $('oSlot'), v = sel.value; sel.innerHTML = (S.items || []).filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)).map(x => `<option value="${x.slot}">${SLOTN[x.slot] || x.slot}: ${escH(x.name)}</option>`).join(''); if (v && [...sel.options].some(o => o.value === v)) sel.value = v; }
+function oFill() { const inp = $('oSlot'), IT = S.items || [], has = s => IT.some(x => x.slot === s), get = s => IT.find(x => x.slot === s);
+  const ic = it => `<img src="${IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark}" alt="" style="--q:${QC[IQ[it.id] || 1] || '#9d9d9d'}">`;
+  const opts = [];
+  if (has('trinket1') && has('trinket2')) opts.push(['tpair', 'Los dos abalorios a la vez', [get('trinket1'), get('trinket2')]]);
+  if (has('main_hand') && (oCands('off_hand', -1).length || has('off_hand'))) opts.push(['wcombo', 'Dos manos o una mano + mano izquierda', [get('main_hand'), get('off_hand')].filter(Boolean)]);
+  const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)), all = opts.map(o => o[0]).concat(sl.map(x => x.slot));
+  let v = inp.value; if (!all.includes(v)) v = inp.value = all[0] || '';
+  $('oPick').innerHTML = (opts.length ? `<div class="opc">${opts.map(([k, l, its]) => `<button type="button" class="ocard" data-os="${k}" aria-pressed="${k === v}"><span class="ocic">${its.map(ic).join('')}</span><span>${l}</span></button>`).join('')}</div>` : '')
+    + `<div class="osl">${sl.map(it => `<button type="button" class="oslot" data-os="${it.slot}" data-tt="i${IT.indexOf(it)}" aria-pressed="${it.slot === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}">${ic(it)}<span>${SLOTN[it.slot] || it.slot}</span></button>`).join('')}</div>`; }
+$('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = b.dataset.os; $('oPick').querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 async function runCmp() {
   if (busy) return; if (S.blank) return; read(); oFill();
+  if (['tpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
   const slot = $('oSlot').value, src = $('oSrc').value, cur = (S.items || []).find(x => x.slot === slot);
   if (!slot || !cur) { $('cmp').innerHTML = '<p class="sub">Elige un hueco.</p>'; return; }
   const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
@@ -2133,6 +2143,61 @@ async function runCmp() {
     return `<div class="ocrow${isC ? ' cur' : ''}"><span class="gsq" style="--q:${QC[q]}" tabindex="0" data-tt="o${r.id}"><img src="${img}" alt=""></span><div><div style="color:${QC[q]}">${escH(ESN[r.id] || (INAME[r.id] || [])[0] || r.id)}</div><div class="sub">${[isC ? 'Lo que llevas' : escH(oSrcName(d.z)), 'nivel ' + ((INAME[r.id] || [])[1] || '?')].filter(Boolean).join(' · ')}${slot === 'main_hand' && d.h === 4 && !isC && (S.items || []).some(x => x.slot === 'off_hand') ? ' · a dos manos, sin mano izquierda' : ''} · ${f0(r.dps)} DPS</div></div>
       <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd >= 0 ? 'var(--gold)' : '#7a3a2a'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${isC ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
     + `<p class="note">${f0(res.n)} combates por objeto, con los mismos números aleatorios para todos; diferencias de menos de ${f1(Math.max(1, (res[0].err || 0)))} DPS son prácticamente un empate. Se mantiene el encantamiento de tu objeto. Solo objetos disponibles ya en Forever, de calidad rara o mejor.</p>`;
+  setBusy(false);
+}
+// Combinaciones: los dos abalorios a la vez, o armas (dos manos frente a una mano + mano izquierda).
+// Primera pasada: cada objeto por separado, para quedarse con los mejores; segunda: todas las combinaciones de esos.
+async function runCombo(kind) {
+  const src = $('oSrc').value, IT = S.items || [], get = s => IT.find(x => x.slot === s);
+  const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
+  const nm = id => ESN[id] || (INAME[id] || [])[0] || 'Objeto ' + id;
+  const top = (L, k) => { const nost = L.filter(x => x.sc <= 0 && x.d.t === 12).sort((a, b) => (INAME[b.id][1] || 0) - (INAME[a.id][1] || 0)).slice(0, 6);
+    return [...new Set(L.filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, k).concat(nost))]; };
+  const item = (slot, id, base) => id ? Object.assign({}, base || {}, { slot, id, name: nm(id), ilvl: (INAME[id] || [])[1], rs: base && base.id === id ? base.rs : 0, ench: base ? base.ench : 0 }) : null;
+  const withSlots = m => { let L = IT.filter(x => !(x.slot in m)); for (const [s, id] of Object.entries(m)) { const it = item(s, id, get(s)); if (it) L.push(it); } return L; };
+  let curKey, stage1 = [], pairs;
+  if (kind === 'tpair') {
+    const t1 = get('trinket1'), t2 = get('trinket2'); curKey = [t1.id, t2.id];
+    const cand = top(oCands('trinket1').filter(x => inSrc(x.d.z) && x.id !== t1.id && x.id !== t2.id), 12).map(x => x.id).concat([t1.id, t2.id]);
+    stage1 = cand.map(id => ({ id, m: { trinket1: id, trinket2: 0 } }));
+    pairs = keep => { const out = []; for (let i = 0; i < keep.length; i++) for (let j = i + 1; j < keep.length; j++) out.push([keep[i], keep[j]]); return out.map(([a, b]) => ({ ids: [a, b], m: { trinket1: a, trinket2: b } })); };
+  } else {
+    const mh = get('main_hand'), oh = get('off_hand'), mhd = ISTAT[mh.id] || {}; curKey = oh ? [mh.id, oh.id] : [mh.id];
+    const all = oCands('main_hand').filter(x => inSrc(x.d.z) || x.id === mh.id);
+    const two = top(all.filter(x => x.d.h === 4 && x.id !== mh.id), 8).map(x => x.id).concat(mhd.h === 4 ? [mh.id] : []);
+    const one = top(all.filter(x => x.d.h !== 4 && x.id !== mh.id), 8).map(x => x.id).concat(mhd.h !== 4 ? [mh.id] : []);
+    const ref1 = mhd.h !== 4 ? mh.id : one[0];
+    const offs = ref1 ? top(oCands('off_hand', ref1).filter(x => inSrc(x.d.z) && (!oh || x.id !== oh.id)), 8).map(x => x.id).concat(oh ? [oh.id] : []) : [];
+    if (!offs.length || !one.length) { $('cmp').innerHTML = '<p class="sub">No hay armas de una mano y mano izquierda que puedas llevar con ese origen.</p>'; return; }
+    stage1 = two.map(id => ({ id, g: 2, m: { main_hand: id, off_hand: 0 } })).concat(one.map(id => ({ id, g: 1, m: { main_hand: id, off_hand: oh && mhd.h !== 4 ? oh.id : offs[0] } })),
+      offs.map(id => ({ id, g: 0, m: { main_hand: ref1, off_hand: id } })));
+    pairs = (keep, s1) => { const g = k => keep.filter(id => (s1.find(x => x.id === id && x.g === k) || 0)).slice(0, k === 2 ? 4 : 4);
+      return g(2).map(id => ({ ids: [id], m: { main_hand: id, off_hand: 0 } })).concat(...g(1).map(a => g(0).filter(b => b !== a).map(b => ({ ids: [a, b], m: { main_hand: a, off_hand: b } })))); };
+  }
+  setBusy(true); $('oTitle').textContent = 'Probando ' + stage1.length + ' objetos por separado…';
+  let res;
+  try {
+    const sim = (m, n) => () => { const c = config(); c.__items = withSlots(m); return SIMF(c, n, 777).then(r => ({ dps: r.dps, err: r.err })); };
+    const n1 = await wsIters(stage1.length, 400, 25000, 100), r1 = await par(stage1.map(x => sim(x.m, n1)));
+    stage1.forEach((x, i) => x.dps = r1[i].dps);
+    let keep;
+    if (kind === 'tpair') keep = [...new Set(stage1.slice().sort((a, b) => b.dps - a.dps).slice(0, 6).map(x => x.id).concat(curKey))];
+    else { const best = g => stage1.filter(x => x.g === g).sort((a, b) => b.dps - a.dps).slice(0, 4).map(x => x.id); keep = best(2).concat(best(1), best(0)); }
+    const P = kind === 'tpair' ? pairs(keep) : pairs(keep, stage1);
+    const kk = ids => (kind === 'tpair' ? ids.slice().sort((a, b) => a - b) : ids).join(','), ck = kk(curKey); if (!P.some(x => kk(x.ids) === ck)) P.push({ ids: curKey, m: kind === 'tpair' ? { trinket1: curKey[0], trinket2: curKey[1] } : { main_hand: curKey[0], off_hand: curKey[1] || 0 } });
+    $('oTitle').textContent = 'Comparando ' + P.length + ' combinaciones…';
+    const n = await wsIters(P.length, 1000, 60000, 200), r2 = await par(P.map(x => sim(x.m, n)));
+    res = P.map((x, i) => ({ ids: x.ids, dps: r2[i].dps, err: r2[i].err, cur: kk(x.ids) === ck })); res.n = n;
+  } catch (e) { wsFail(e); setBusy(false); return; }
+  const base = res.find(r => r.cur).dps; res.sort((a, b) => b.dps - a.dps);
+  const mx = Math.max(...res.map(r => Math.abs(r.dps - base))) || 1, best = res[0], lab = r => r.ids.map(nm).join(' + ');
+  $('oTitle').textContent = best.cur || best.dps - base < Math.max(1, best.err || 0) ? 'Lo que llevas ya es de lo mejor (las diferencias son de menos de ' + f1(Math.max(1, best.err || 0)) + ' DPS)' : 'Mejor combinación: ' + lab(best) + ' (+' + f1(best.dps - base) + ' DPS)';
+  const ic = id => { const q = IQ[id] || 1, img = IIMG[IICON[id]] || IIMG.inv_misc_questionmark; return `<span class="gsq" style="--q:${QC[q]}" tabindex="0" data-tt="o${id}"><img src="${img}" alt=""></span>`; };
+  const shown = res.slice(0, 20); if (!shown.some(r => r.cur)) shown.push(res.find(r => r.cur));
+  $('cmp').innerHTML = shown.map(r => { const dd = r.dps - base;
+    return `<div class="ocrow oc2${r.cur ? ' cur' : ''}"><span class="ocic">${r.ids.map(ic).join('')}</span><div><div>${r.ids.map(id => `<span style="color:${QC[IQ[id] || 1]}">${escH(nm(id))}</span>`).join(' + ')}</div><div class="sub">${r.cur ? 'Lo que llevas · ' : ''}${kind === 'wcombo' ? (r.ids.length === 1 ? 'dos manos · ' : 'una mano + mano izquierda · ') : ''}${f0(r.dps)} DPS</div></div>
+      <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd >= 0 ? 'var(--gold)' : '#7a3a2a'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${r.cur ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
+    + `<p class="note">Primero se prueba cada objeto por separado y luego se combinan los mejores: ${res.length} combinaciones, ${f0(res.n)} combates cada una, con los mismos números aleatorios para todas. Diferencias de menos de ${f1(Math.max(1, res[0].err || 0))} DPS son prácticamente un empate. Se mantienen tus encantamientos.</p>`;
   setBusy(false);
 }
 const EXG = { giants: 'str', jujup: 'str', jujum: 'ap', firewater: 'ap', mongoose: 'agi', gagi: 'agi' }; // no se acumulan entre sí
