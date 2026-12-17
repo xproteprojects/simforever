@@ -2109,12 +2109,12 @@ function oFill() { const inp = $('oSlot'), IT = S.items || [], has = s => IT.som
   const ic = it => `<img src="${IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark}" alt="" style="--q:${QC[IQ[it.id] || 1] || '#9d9d9d'}">`;
   const opts = [];
   if (has('trinket1') && has('trinket2')) opts.push(['tpair', 'Los dos abalorios a la vez', [get('trinket1'), get('trinket2')]]);
-  if (has('main_hand') && (oCands('off_hand', -1).length || has('off_hand'))) opts.push(['wcombo', 'Dos manos o una mano + mano izquierda', [get('main_hand'), get('off_hand')].filter(Boolean)]);
-  const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)), all = opts.map(o => o[0]).concat(sl.map(x => x.slot));
+  const wc = has('main_hand') && (oCands('off_hand', -1).length || has('off_hand')), osv = sl => wc && (sl === 'main_hand' || sl === 'off_hand') ? 'wcombo' : sl;
+  const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)), all = opts.map(o => o[0]).concat(sl.map(x => osv(x.slot)));
   let v = inp.value; if (!all.includes(v)) v = inp.value = all[0] || '';
   $('oPick').innerHTML = (opts.length ? `<div class="opc">${opts.map(([k, l, its]) => `<button type="button" class="ocard" data-os="${k}" aria-pressed="${k === v}"><span class="ocic">${its.map(ic).join('')}</span><span>${l}</span></button>`).join('')}</div>` : '')
-    + `<div class="osl">${sl.map(it => `<button type="button" class="oslot" data-os="${it.slot}" data-tt="i${IT.indexOf(it)}" aria-pressed="${it.slot === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}">${ic(it)}<span>${SLOTN[it.slot] || it.slot}</span></button>`).join('')}</div>`; }
-$('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = b.dataset.os; $('oPick').querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    + `<div class="osl">${sl.map(it => `<button type="button" class="oslot" data-os="${osv(it.slot)}" data-tt="i${IT.indexOf(it)}" aria-pressed="${osv(it.slot) === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}">${ic(it)}<span>${SLOTN[it.slot] || it.slot}</span></button>`).join('')}</div>`; }
+$('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = b.dataset.os; $('oPick').querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', x.dataset.os === b.dataset.os)); });
 async function runCmp() {
   if (busy) return; if (S.blank) return; read(); oFill();
   if (['tpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
