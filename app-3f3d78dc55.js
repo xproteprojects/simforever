@@ -1383,7 +1383,8 @@ const WSWORKER = `self.onmessage = async e => { const m = e.data;
   postMessage({ id: m.id, ms: performance.now() - t, out: out || JSON.stringify({ error: { message: 'el motor no respondió' } }) }); };`;
 const WS = (() => {
   let modP = null, nextId = 1; const pool = [], queue = [], waiting = {};
-  const N = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  // Hilos: uno por núcleo menos uno; hasta 6 si el equipo tiene 8 GB o más de memoria (cada hilo carga su copia del motor).
+  const N = Math.max(1, Math.min((navigator.deviceMemory || 8) >= 8 ? 6 : 4, (navigator.hardwareConcurrency || 2) - 1));
   const pump = () => { for (const wk of pool) { if (wk.busy || !queue.length) continue; const job = queue.shift(); wk.busy = true; waiting[job.id] = job.cb; wk.w.postMessage({ id: job.id, kind: job.kind, req: job.req }); } };
   const init = () => modP || (modP = (async () => {
     // En la web (varios archivos) el motor viene en archivos aparte (data-src); en el artifact va incrustado en base64.
@@ -1399,7 +1400,7 @@ const WS = (() => {
       wk.w.onmessage = e => { wk.busy = false; if (e.data.ready) ok(); else { const cb = waiting[e.data.id]; delete waiting[e.data.id]; cb(e.data.out, e.data.ms); } pump(); };
       wk.w.postMessage({ init: true, module: mod });
     })));
-  })());
+  })().catch(e => { modP = null; throw e; }));
   const call = (kind, req) => init().then(() => new Promise(res => { queue.push({ id: nextId++, kind, req: JSON.stringify(req), cb: (out, ms) => { const o = JSON.parse(out); o.__ms = ms; res(o); } }); pump(); }));
   return { init, sim: req => call('sim', req), stats: req => call('stats', req), threads: N, cost: {} };
 })();
@@ -1543,6 +1544,10 @@ function wsPrio(rot) {
   const SKIP = ['move', 'changeTarget', 'itemSwap', 'cancelAura', 'waitUntil', 'wait'];
   return (rot.priorityList || []).filter(a => !a.hide && !SKIP.includes(Object.keys(a.action || {}).find(z => z !== 'condition'))).map(a => act(a, 0));
 }
+
+// Precarga del motor en segundo plano en cuanto la página está quieta: así importar y simular no esperan a bajarlo y compilarlo.
+{ const pre = () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => WS.init().catch(() => {}), { timeout: 4000 });
+  if (document.readyState === 'complete') pre(); else addEventListener('load', pre); }
 
 const $ = id => document.getElementById(id);
 let STATS = [['int','Intelecto',276],['spi','Espíritu',175],['sp','Poder con hechizos',462],['arc','Poder arcano',20],['nat','Poder de naturaleza',0],['crit','Índice de crítico',42],['hit','Índice de golpe',40],['haste','Índice de celeridad',0],['mp5','Maná cada 5 s',0],['pen','Penetración de hechizos',6]];
@@ -2223,7 +2228,7 @@ let recCons = null, recBuffs = null;
 async function runBuffs() {
   if (busy) return; read(); setBusy(true);
   const saved = Object.assign({}, S.buffs), BL = bVis(), jobs = [];
-  let n = 100; try { n = await wsIters(BL.length + 1, Math.min(+S.iters, 1000), 10000, 100); } catch (e) { wsFail(e); setBusy(false); return; }
+  let n = 100; try { n = await wsIters(BL.length + 1, Math.min(+S.iters, 1000), 5000, 100); } catch (e) { wsFail(e); setBusy(false); return; }
   BL.forEach(b => { const k = b[0]; S.buffs = Object.assign({}, saved, { [k]: 1 }); const on = config(); S.buffs = Object.assign({}, saved, { [k]: 0 }); const off = config();
     jobs.push(() => Promise.all([SIMF(on, n, 4141), SIMF(off, n, 4141)]).then(([a, b]) => { GAIN['b_' + k] = a.dps - b.dps; })); });
   S.buffs = saved;
@@ -2235,7 +2240,7 @@ async function runCons(nq) {
   if (busy) return; read(); setBusy(true);
   const CL = cVis();
   try {
-    const n = await wsIters(CL.length + 2, nq || Math.min(+S.iters, 1000), nq ? 15000 : 12000, 100);
+    const n = await wsIters(CL.length + 2, nq || Math.min(+S.iters, 1000), nq ? 15000 : 6000, 100);
     const res = await par(CL.map(x => () => { const off = Object.assign({}, S.cons); off[x[0]] = 0; if (exGrp(x)) CL.filter(y => exGrp(y) === exGrp(x)).forEach(y => off[y[0]] = 0);
       const on = Object.assign({}, off); on[x[0]] = 1;
       return Promise.all([SIMF(config(null, on), n, 3131), SIMF(config(null, off), n, 3131)]).then(([a, b]) => ({ x, gain: a.dps - b.dps, used: !!S.cons[x[0]] })); }));
