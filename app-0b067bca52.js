@@ -1620,6 +1620,7 @@ function enchTxt(e) {
   if (e[31]) P.push(`${n(31)} maná cada 5 s`); if (e[39]) P.push(`${n(39)} salud cada 5 s`);
   return P.join(', ');
 }
+const whURL = id => `https://www.wowhead.com/forever/es/item=${id}`;
 function itemTT(it) {
   const d = ISTAT[it.id], q = IQ[it.id] || 1, H = [];
   H.push(`<div class="tn1" style="color:${QC[q]}">${escH(it.name)}</div>`);
@@ -1642,6 +1643,7 @@ function itemTT(it) {
     H.push(`<div class="ty sp">${nm} (${n}/${pieces.length})</div>`); pieces.forEach(([sl, pn]) => H.push(`<div class="pc${have.has(sl) ? ' on' : ''}">${pn}</div>`));
     H.push('<div class="sp"></div>'); bon.forEach(([p, t]) => H.push(`<div class="${n >= p ? 'tg2' : 'tgr'}">(${p}) Conjunto: ${t}</div>`)); }
   if (!d && !IEXTRA[it.id]) H.push('<div class="tgr">Sin datos de este objeto en WoWSims: sus estadísticas ya vienen sumadas en la exportación.</div>');
+  if (it.id > 0) H.push(`<div class="sp"><a class="whl" href="${whURL(it.id)}" target="_blank" rel="noopener noreferrer">Ver en Wowhead</a></div>`);
   return H.join('');
 }
 function talTT(x, p) {
@@ -2369,6 +2371,9 @@ function showTT(el) { const w = $('wtip'); w.innerHTML = ttHTML(el.dataset.tt); 
 function hideTT() { $('wtip').hidden = true; ttEl = null; }
 document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tt]'); if (t && t !== ttEl) showTT(t); else if (!t && ttEl && !(e.target.closest && e.target.closest('#wtip'))) hideTT(); });
 document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tt]'); if (t) showTT(t); else hideTT(); });
+document.addEventListener('click', e => { const w = e.pointerType === 'mouse' && e.target.closest && e.target.closest('[data-tt]');
+  if (w && /^[io]\d/.test(w.dataset.tt) && !w.closest('#oPick')) { const id = w.dataset.tt[0] === 'o' ? +w.dataset.tt.slice(1) : ((S.items || [])[+w.dataset.tt.slice(1)] || {}).id; if (id > 0) { window.open(whURL(id), '_blank', 'noopener'); return; } }
+}, true);
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-tt]'); if (t && t.classList.contains('bsq')) { setTimeout(() => showTT(t), 0); return; } if (t) { if (ttEl === t && e.pointerType !== 'mouse') hideTT(); else showTT(t); } else hideTT(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTT(); });
 addEventListener('scroll', hideTT, { passive: true });
