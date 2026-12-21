@@ -2124,15 +2124,20 @@ function oCands(slot, mhId) {
 function oFill() { const inp = $('oSlot'), IT = S.items || [], has = s => IT.some(x => x.slot === s), get = s => IT.find(x => x.slot === s);
   const ic = it => `<img src="${IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark}" alt="" style="--q:${QC[IQ[it.id] || 1] || '#9d9d9d'}">`;
   const opts = [];
+  if (IT.length > 2) opts.push(['all', 'Todos los huecos: qué buscar primero', IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)).slice(0, 3)]);
   if (has('trinket1') && has('trinket2')) opts.push(['tpair', 'Los dos abalorios a la vez', [get('trinket1'), get('trinket2')]]);
   const wc = has('main_hand') && (oCands('off_hand', -1).length || has('off_hand')), osv = sl => wc && (sl === 'main_hand' || sl === 'off_hand') ? 'wcombo' : sl;
   const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)), all = opts.map(o => o[0]).concat(sl.map(x => osv(x.slot)));
   let v = inp.value; if (!all.includes(v)) v = inp.value = all[0] || '';
   $('oPick').innerHTML = (opts.length ? `<div class="opc">${opts.map(([k, l, its]) => `<button type="button" class="ocard" data-os="${k}" aria-pressed="${k === v}"><span class="ocic">${its.map(ic).join('')}</span><span>${l}</span></button>`).join('')}</div>` : '')
-    + `<div class="osl">${sl.map(it => `<button type="button" class="oslot" data-os="${osv(it.slot)}" data-tt="i${IT.indexOf(it)}" aria-pressed="${osv(it.slot) === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}">${ic(it)}<span>${SLOTN[it.slot] || it.slot}</span></button>`).join('')}</div>`; }
+    + `<div class="osl">${sl.map(it => { const g = OGAIN && OGAIN.sig === oSig() ? OGAIN.g[it.slot] : null;
+      return `<button type="button" class="oslot" data-os="${osv(it.slot)}" data-tt="i${IT.indexOf(it)}" aria-pressed="${osv(it.slot) === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}${g ? ', mejora de ' + f1(g) + ' DPS' : ''}">${ic(it)}${g != null ? `<b class="ogb${g >= OGAIN.err ? '' : ' z'}">${g >= 0.5 ? '+' + f0(g) : '✓'}</b>` : ''}<span>${SLOTN[it.slot] || it.slot}</span></button>`; }).join('')}</div>`; }
+let OGAIN = null; const oSig = () => (S.items || []).map(x => x.slot + ':' + x.id).join(',') + '|' + (S.spec || '');
+$('oSrcPick').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (!b) return; $('oSrc').value = b.dataset.src; $('oSrcPick').querySelectorAll('[data-src]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 $('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = b.dataset.os; $('oPick').querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', x.dataset.os === b.dataset.os)); });
 async function runCmp() {
   if (busy) return; if (S.blank) return; read(); oFill();
+  if ($('oSlot').value === 'all') return runAll();
   if (['tpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
   const slot = $('oSlot').value, src = $('oSrc').value, cur = (S.items || []).find(x => x.slot === slot);
   if (!slot || !cur) { $('cmp').innerHTML = '<p class="sub">Elige un hueco.</p>'; return; }
@@ -2159,6 +2164,52 @@ async function runCmp() {
     return `<div class="ocrow${isC ? ' cur' : ''}"><span class="gsq" style="--q:${QC[q]}" tabindex="0" data-tt="o${r.id}"><img src="${img}" alt=""></span><div><div style="color:${QC[q]}">${escH(ESN[r.id] || (INAME[r.id] || [])[0] || r.id)}</div><div class="sub">${[isC ? 'Lo que llevas' : escH(oSrcName(d.z)), 'nivel ' + ((INAME[r.id] || [])[1] || '?')].filter(Boolean).join(' · ')}${slot === 'main_hand' && d.h === 4 && !isC && (S.items || []).some(x => x.slot === 'off_hand') ? ' · a dos manos, sin mano izquierda' : ''} · ${f0(r.dps)} DPS</div></div>
       <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd >= 0 ? 'var(--gold)' : '#7a3a2a'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${isC ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
     + `<p class="note">${f0(res.n)} combates por objeto, con los mismos números aleatorios para todos; diferencias de menos de ${f1(Math.max(1, (res[0].err || 0)))} DPS son prácticamente un empate. Se mantiene el encantamiento de tu objeto. Solo objetos disponibles ya en Forever, de calidad rara o mejor.</p>`;
+  setBusy(false);
+}
+// Todos los huecos: 1.ª pasada rápida con los candidatos con mejor pinta de cada hueco; 2.ª pasada con más combates para los dos mejores de cada hueco.
+// Resultado: lista de prioridades (cada objeto con lo que ganas al ponértelo en lugar de lo tuyo).
+async function runAll() {
+  const src = $('oSrc').value, IT = S.items || [];
+  const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
+  const slots = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot));
+  const mk = (cur, id) => { const d = ISTAT[id] || {}, it = Object.assign({}, cur, { id, name: ESN[id] || (INAME[id] || [])[0] || 'Objeto ' + id, ilvl: (INAME[id] || [])[1], rs: 0 });
+    let items = IT.map(x => x.slot === cur.slot ? it : x); if (cur.slot === 'main_hand' && d.h === 4) items = items.filter(x => x.slot !== 'off_hand'); return items; };
+  const C = [], seen = new Set(IT.map(x => x.id));
+  for (const cur of slots) {
+    let L = oCands(cur.slot).filter(x => !seen.has(x.id) && inSrc(x.d.z)); if (cur.slot === 'off_hand' && !L.length) continue;
+    const nost = L.filter(x => x.sc <= 0 && x.d.t === 12).sort((a, b) => (INAME[b.id][1] || 0) - (INAME[a.id][1] || 0)).slice(0, 3);
+    L = [...new Set(L.filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 7).concat(nost))];
+    L.forEach(x => C.push({ cur, id: x.id }));
+  }
+  if (!C.length) { $('cmp').innerHTML = '<p class="sub">No hay objetos de ese origen para tu personaje.</p>'; return; }
+  setBusy(true);
+  const sim = (n, seed) => x => () => { const c = config(); if (x) c.__items = mk(x.cur, x.id); return SIMF(c, n, seed).then(r => ({ x, dps: r.dps, err: r.err })); };
+  let R1, R2, n1, n2;
+  try {
+    $('oTitle').textContent = `Probando ${C.length} objetos en ${slots.length} huecos (1 de 2)…`;
+    n1 = await wsIters(C.length + 1, 300, 50000, 100);
+    R1 = await par([sim(n1, 777)(null)].concat(C.map(sim(n1, 777))));
+    const b1 = R1[0].dps, top = [];
+    slots.forEach(cur => R1.slice(1).filter(r => r.x.cur === cur && r.dps > b1).sort((a, b) => b.dps - a.dps).slice(0, 2).forEach(r => top.push(r.x)));
+    if (!top.length) { R2 = [R1[0]]; n2 = n1; }
+    else { $('oTitle').textContent = `Afinando los ${top.length} mejores (2 de 2)…`;
+      n2 = await wsIters(top.length + 1, 1000, 40000, 200);
+      R2 = await par([sim(n2, 778)(null)].concat(top.map(sim(n2, 778)))); }
+  } catch (e) { wsFail(e); setBusy(false); return; }
+  const base = R2[0].dps, err = Math.max(1, R2[0].err || 0), best = {};
+  R2.slice(1).forEach(r => { const g = r.dps - base; if (!best[r.x.id] || best[r.x.id].g < g) best[r.x.id] = { x: r.x, g }; });  // anillos y abalorios: el mejor de los dos huecos
+  const nm = id => ESN[id] || (INAME[id] || [])[0] || id, ico = id => IIMG[IICON[id]] || IIMG.inv_misc_questionmark;
+  const by = {}; Object.values(best).filter(r => r.g >= 0.5).forEach(r => (by[r.x.cur.slot] = by[r.x.cur.slot] || []).push(r));
+  const G = Object.entries(by).map(([sl, a]) => ({ sl, a: a.sort((p, q) => q.g - p.g) })).sort((p, q) => q.a[0].g - p.a[0].g), mx = G.length ? G[0].a[0].g : 1;
+  OGAIN = { sig: oSig(), g: {}, err }; slots.forEach(c => OGAIN.g[c.slot] = by[c.slot] ? by[c.slot][0].g : 0); oFill();
+  $('oTitle').textContent = !G.length || G[0].a[0].g < err ? 'Tu equipo ya es de lo mejor que hay en ese origen' : 'Lo primero que buscaría: ' + nm(G[0].a[0].x.id) + ' (+' + f1(G[0].a[0].g) + ' DPS)';
+  const sq = (id, cls) => `<span class="gsq${cls || ''}" style="--q:${QC[IQ[id] || 1]}" tabindex="0" data-tt="o${id}"><img src="${ico(id)}" alt=""></span>`;
+  $('cmp').innerHTML = G.map(({ sl, a }, i) => { const r = a[0], id = r.x.id, d = ISTAT[id] || {}, cur = r.x.cur, tie = r.g < err;
+    const alt = a.slice(1, 2).map(o => `<div class="oalt">o también ${sq(o.x.id, ' sm')}<span style="color:${QC[IQ[o.x.id] || 1]}">${escH(nm(o.x.id))}</span> · ${escH(oSrcName((ISTAT[o.x.id] || {}).z) || 'Botín')} · +${f1(o.g)}</div>`).join('');
+    return `<div class="ocrow og${tie ? ' tie' : ''}"><div class="orank">${i + 1}</div><div class="oswap">${sq(cur.id, ' old')}<span class="oarr" aria-hidden="true">›</span>${sq(id)}</div>
+      <div><div class="oslh">${escH(SLOTN[sl] || sl)}</div><div style="color:${QC[IQ[id] || 1]}">${escH(nm(id))}</div><div class="sub">${escH(oSrcName(d.z) || 'Botín')} · nivel ${(INAME[id] || [])[1] || '?'}${sl === 'main_hand' && d.h === 4 && IT.some(x => x.slot === 'off_hand') ? ' · a dos manos, sin mano izquierda' : ''}</div>${alt}</div>
+      <div class="bar"><i style="width:${r.g / mx * 100}%;background:var(--gold)"></i></div><div class="num ${tie ? '' : 'up'}">+${f1(r.g)}</div></div>`; }).join('')
+    + (G.length ? `<p class="note">Cada fila es un hueco, de más a menos importante, con lo que llevas y lo mejor que puedes conseguir. ${G.some(g => g.a[0].g < err) ? `Las barras más apagadas ganan menos de ${f1(err)} DPS: casi un empate. ` : ''}Pulsa un hueco arriba para ver todas las opciones de ese hueco.</p>` : '');
   setBusy(false);
 }
 // Combinaciones: los dos abalorios a la vez, o armas (dos manos frente a una mano + mano izquierda).
@@ -2365,7 +2416,7 @@ function ttHTML(k) {
   if (k === 'pclass') return `<div class="tn1" style="color:${SPC.color}">${SPC.clsName}</div>`;
   if (k === 'pspec') return `<div class="tn1">${SPC.spec}</div><div class="ty">${SPC.specDesc}</div>`;
   if (k[0] === 'i') return itemTT(S.items[+k.slice(1)]);
-  if (k[0] === 'o') { const id = +k.slice(1), nm = INAME[id] || []; return itemTT({ id, slot: $('oSlot').value, name: ESN[id] || nm[0] || 'Objeto ' + id, ilvl: nm[1] }); }
+  if (k[0] === 'o') { const id = +k.slice(1), nm = INAME[id] || []; const d = ISTAT[id] || {}, v = $('oSlot').value, sl = SLOTN[v] && v !== 'wcombo' ? v : (Object.keys(OSLOTT).find(x => OSLOTT[x] === d.t) || (d.r ? 'ranged' : v === 'wcombo' && d.t === 13 && d.h === 6 ? 'off_hand' : 'main_hand')); return itemTT({ id, slot: sl, name: ESN[id] || nm[0] || 'Objeto ' + id, ilvl: nm[1] }); }
   if (k[0] === 'b') { const b = BUFFS.find(x => x[0] === k.slice(1)); return `<div class="tn1">${b[1]}</div><div class="${S.buffs[b[0]] ? 'tg2' : 'tgr'}">${S.buffs[b[0]] ? 'Activo' : 'Inactivo'}</div><div class="ty">${BTIP[b[0]] || ''}</div>${GAIN['b_' + b[0]] !== undefined ? `<div class="sp">Aporta ${f1(GAIN['b_' + b[0]])} DPS</div>` : ''}`; }
   if (k[0] === 'k') { const x = CONS.find(y => y[0] === k.slice(1)); return `<div class="tn1" style="color:#1eff00">${x[1]}</div><div>${CGNAME[x[2]]}</div><div class="${S.cons[x[0]] ? 'tg2' : 'tgr'}">${S.cons[x[0]] ? 'Activo' : 'Inactivo'}</div><div class="tg2">Uso: ${x[4]}</div>${GAIN['k_' + x[0]] !== undefined ? `<div class="sp">Aporta ${f1(GAIN['k_' + x[0]])} DPS${recCons && recCons[x[0]] ? ' · recomendado' : ''}</div>` : ''}`; } const [i, j] = k.slice(1).split('_').map(Number), x = TREES[i][1][j]; return talTT(x, talPoints()[i][j]); }
 let ttEl = null;
