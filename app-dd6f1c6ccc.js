@@ -2123,22 +2123,29 @@ function oCands(slot, mhId) {
 }
 function oFill() { const inp = $('oSlot'), IT = S.items || [], has = s => IT.some(x => x.slot === s), get = s => IT.find(x => x.slot === s);
   const ic = it => `<img src="${IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark}" alt="" style="--q:${QC[IQ[it.id] || 1] || '#9d9d9d'}">`;
-  const opts = [];
-  if (IT.length > 2) opts.push(['all', 'Todos los huecos: qué buscar primero', IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)).slice(0, 3)]);
-  if (has('trinket1') && has('trinket2')) opts.push(['tpair', 'Los dos abalorios a la vez', [get('trinket1'), get('trinket2')]]);
-  const wc = has('main_hand') && (oCands('off_hand', -1).length || has('off_hand')), osv = sl => wc && (sl === 'main_hand' || sl === 'off_hand') ? 'wcombo' : sl;
-  const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot)), all = opts.map(o => o[0]).concat(sl.map(x => osv(x.slot)));
-  let v = inp.value; if (!all.includes(v)) v = inp.value = all[0] || '';
-  $('oPick').innerHTML = (opts.length ? `<div class="opc">${opts.map(([k, l, its]) => `<button type="button" class="ocard" data-os="${k}" aria-pressed="${k === v}"><span class="ocic">${its.map(ic).join('')}</span><span>${l}</span></button>`).join('')}</div>` : '')
-    + `<div class="osl">${sl.map(it => { const g = OGAIN && OGAIN.sig === oSig() ? OGAIN.g[it.slot] : null;
-      return `<button type="button" class="oslot" data-os="${osv(it.slot)}" data-tt="i${IT.indexOf(it)}" aria-pressed="${osv(it.slot) === v}" aria-label="${escH(SLOTN[it.slot] || it.slot)}: ${escH(it.name)}${g ? ', mejora de ' + f1(g) + ' DPS' : ''}">${ic(it)}${g != null ? `<b class="ogb${g >= OGAIN.err ? '' : ' z'}">${g >= 0.5 ? '+' + f0(g) : '✓'}</b>` : ''}<span>${SLOTN[it.slot] || it.slot}</span></button>`; }).join('')}</div>`; }
+  const wc = has('main_hand') && (oCands('off_hand', -1).length || has('off_hand'));
+  const sl = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot));
+  // Uniones entre huecos que se pueden simular juntos
+  const LK = { finger1: ['finger2', 'rpair', 'Los dos anillos a la vez'], trinket1: ['trinket2', 'tpair', 'Los dos abalorios a la vez'], main_hand: ['off_hand', 'wcombo', 'Las dos armas a la vez: dos manos o una mano + mano izquierda'] };
+  const ok = sl.map(x => x.slot).concat(['all']).concat(Object.entries(LK).filter(([a, [b, k]]) => has(a) && (has(b) || (k === 'wcombo' && wc))).map(([, [, k]]) => k));
+  let v = inp.value; if (!ok.includes(v) || (v === 'off_hand' && !has('off_hand'))) v = inp.value = 'all';
+  const g = OGAIN && OGAIN.sig === oSig() ? OGAIN : null;
+  const btn = (it, slot) => { const gg = g && it ? g.g[slot] : null, on = v === slot || (v === 'rpair' && /^finger/.test(slot)) || (v === 'tpair' && /^trinket/.test(slot)) || (v === 'wcombo' && /_hand$/.test(slot));
+    return `<button type="button" class="oslot${it ? '' : ' empty'}" data-os="${it ? slot : 'wcombo'}"${it ? ` data-tt="i${IT.indexOf(it)}"` : ''} aria-pressed="${on}" aria-label="${escH(SLOTN[slot] || slot)}${it ? ': ' + escH(it.name) : ''}${gg ? ', mejora de ' + f1(gg) + ' DPS' : ''}">${it ? ic(it) : '<span class="oemp"></span>'}${gg != null ? `<b class="ogb${gg >= g.err ? '' : ' z'}">${gg >= 0.5 ? '+' + f0(gg) : '✓'}</b>` : ''}<span>${SLOTN[slot] || slot}</span></button>`; };
+  let h = '', skip = new Set();
+  sl.forEach(it => { if (skip.has(it.slot)) return; const lk = LK[it.slot];
+    if (lk && (has(lk[0]) || (lk[1] === 'wcombo' && wc))) { skip.add(lk[0]);
+      h += `<span class="opair${v === lk[1] ? ' on' : ''}">${btn(it, it.slot)}<button type="button" class="olink" data-os="${lk[1]}" aria-pressed="${v === lk[1]}" aria-label="${lk[2]}" title="${lk[2]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 005 5l2-2M16 13l2-2a3.5 3.5 0 00-5-5l-2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>${btn(get(lk[0]), lk[0])}</span>`;
+    } else h += btn(it, it.slot); });
+  $('oPick').innerHTML = `<div class="osl">${h}</div>`;
+  $('bCmp').textContent = v === 'all' ? 'Simular todos los huecos' : 'Simular ' + (v === 'rpair' ? 'los dos anillos' : v === 'tpair' ? 'los dos abalorios' : v === 'wcombo' ? 'las dos armas' : (SLOTN[v] || v).toLowerCase()); }
 let OGAIN = null; const oSig = () => (S.items || []).map(x => x.slot + ':' + x.id).join(',') + '|' + (S.spec || '');
 $('oSrcPick').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (!b) return; $('oSrc').value = b.dataset.src; $('oSrcPick').querySelectorAll('[data-src]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-$('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = b.dataset.os; $('oPick').querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', x.dataset.os === b.dataset.os)); });
+$('oPick').addEventListener('click', e => { const b = e.target.closest('[data-os]'); if (!b) return; $('oSlot').value = $('oSlot').value === b.dataset.os ? 'all' : b.dataset.os; oFill(); });
 async function runCmp() {
   if (busy) return; if (S.blank) return; read(); oFill();
   if ($('oSlot').value === 'all') return runAll();
-  if (['tpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
+  if (['tpair', 'rpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
   const slot = $('oSlot').value, src = $('oSrc').value, cur = (S.items || []).find(x => x.slot === slot);
   if (!slot || !cur) { $('cmp').innerHTML = '<p class="sub">Elige un hueco.</p>'; return; }
   const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
@@ -2223,11 +2230,11 @@ async function runCombo(kind) {
   const item = (slot, id, base) => id ? Object.assign({}, base || {}, { slot, id, name: nm(id), ilvl: (INAME[id] || [])[1], rs: base && base.id === id ? base.rs : 0, ench: base ? base.ench : 0 }) : null;
   const withSlots = m => { let L = IT.filter(x => !(x.slot in m)); for (const [s, id] of Object.entries(m)) { const it = item(s, id, get(s)); if (it) L.push(it); } return L; };
   let curKey, stage1 = [], pairs;
-  if (kind === 'tpair') {
-    const t1 = get('trinket1'), t2 = get('trinket2'); curKey = [t1.id, t2.id];
-    const cand = top(oCands('trinket1').filter(x => inSrc(x.d.z) && x.id !== t1.id && x.id !== t2.id), 12).map(x => x.id).concat([t1.id, t2.id]);
-    stage1 = cand.map(id => ({ id, m: { trinket1: id, trinket2: 0 } }));
-    pairs = keep => { const out = []; for (let i = 0; i < keep.length; i++) for (let j = i + 1; j < keep.length; j++) out.push([keep[i], keep[j]]); return out.map(([a, b]) => ({ ids: [a, b], m: { trinket1: a, trinket2: b } })); };
+  if (kind !== 'wcombo') { const [S1, S2] = kind === 'rpair' ? ['finger1', 'finger2'] : ['trinket1', 'trinket2'];
+    const t1 = get(S1), t2 = get(S2); curKey = [t1.id, t2.id];
+    const cand = top(oCands(S1).filter(x => inSrc(x.d.z) && x.id !== t1.id && x.id !== t2.id), 12).map(x => x.id).concat([t1.id, t2.id]);
+    stage1 = cand.map(id => ({ id, m: { [S1]: id, [S2]: 0 } }));
+    pairs = keep => { const out = []; for (let i = 0; i < keep.length; i++) for (let j = i + 1; j < keep.length; j++) out.push([keep[i], keep[j]]); return out.map(([a, b]) => ({ ids: [a, b], m: { [S1]: a, [S2]: b } })); };
   } else {
     const mh = get('main_hand'), oh = get('off_hand'), mhd = ISTAT[mh.id] || {}; curKey = oh ? [mh.id, oh.id] : [mh.id];
     const all = oCands('main_hand').filter(x => inSrc(x.d.z) || x.id === mh.id);
@@ -2248,10 +2255,10 @@ async function runCombo(kind) {
     const n1 = await wsIters(stage1.length, 400, 25000, 100), r1 = await par(stage1.map(x => sim(x.m, n1)));
     stage1.forEach((x, i) => x.dps = r1[i].dps);
     let keep;
-    if (kind === 'tpair') keep = [...new Set(stage1.slice().sort((a, b) => b.dps - a.dps).slice(0, 6).map(x => x.id).concat(curKey))];
+    if (kind !== 'wcombo') keep = [...new Set(stage1.slice().sort((a, b) => b.dps - a.dps).slice(0, 6).map(x => x.id).concat(curKey))];
     else { const best = g => stage1.filter(x => x.g === g).sort((a, b) => b.dps - a.dps).slice(0, 4).map(x => x.id); keep = best(2).concat(best(1), best(0)); }
-    const P = kind === 'tpair' ? pairs(keep) : pairs(keep, stage1);
-    const kk = ids => (kind === 'tpair' ? ids.slice().sort((a, b) => a - b) : ids).join(','), ck = kk(curKey); if (!P.some(x => kk(x.ids) === ck)) P.push({ ids: curKey, m: kind === 'tpair' ? { trinket1: curKey[0], trinket2: curKey[1] } : { main_hand: curKey[0], off_hand: curKey[1] || 0 } });
+    const P = kind !== 'wcombo' ? pairs(keep) : pairs(keep, stage1);
+    const kk = ids => (kind !== 'wcombo' ? ids.slice().sort((a, b) => a - b) : ids).join(','), ck = kk(curKey); if (!P.some(x => kk(x.ids) === ck)) P.push({ ids: curKey, m: kind !== 'wcombo' ? (kind === 'rpair' ? { finger1: curKey[0], finger2: curKey[1] } : { trinket1: curKey[0], trinket2: curKey[1] }) : { main_hand: curKey[0], off_hand: curKey[1] || 0 } });
     $('oTitle').textContent = 'Comparando ' + P.length + ' combinaciones…';
     const n = await wsIters(P.length, 1000, 60000, 200), r2 = await par(P.map(x => sim(x.m, n)));
     res = P.map((x, i) => ({ ids: x.ids, dps: r2[i].dps, err: r2[i].err, cur: kk(x.ids) === ck })); res.n = n;
