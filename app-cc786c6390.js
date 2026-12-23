@@ -1787,7 +1787,7 @@ const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isF
 function render() {
   document.body.classList.toggle('blank', !!S.blank);
   const who = S.who || {};
-  $('pBody').hidden = !!S.blank; $('pEmpty').hidden = !S.blank; $('pMeta').hidden = !!S.blank; $('hTitle').textContent = S.blank ? 'Simulador DPS Forever' : SPC.title; $('hDesc').textContent = S.blank ? 'Importa tu personaje para estimar tu DPS y cuánto vale cada estadística con tu equipo.' : SPC.desc;
+  $('pBody').hidden = !!S.blank; $('pEmpty').hidden = !S.blank; $('pMeta').hidden = !!S.blank; $('hTitle').textContent = S.blank ? 'Simulador DPS Forever' : SPC.title; if (!S.blank) $('tbWho').innerHTML = `<img src="${PIC[SPC.specIcon]}" alt=""><span>${escH((S.who || {}).name || 'Plantilla')}<small style="color:${SPC.color}">${SPC.clsName} ${SPC.spec}</small></span>`; foldSum(); $('hDesc').textContent = S.blank ? 'Importa tu personaje para estimar tu DPS y cuánto vale cada estadística con tu equipo.' : SPC.desc;
   $('specNav').innerHTML = Object.entries(SPECS).map(([k, x]) => `<button type="button" data-spec="${k}" aria-pressed="${k === CUR}"><img src="${PIC[x.specIcon]}" alt=""><span><small style="color:${x.color}">${x.clsName}</small>${x.spec}</span></button>`).join('');
   { const L = WSROT[CUR] || [], has = L.length > 1; $('tab-r').hidden = false; $('wsrotL').hidden = !has;
     $('wsrot').innerHTML = L.map((x, i) => `<option value="${i}">${escH(x[0])}</option>`).join(''); $('wsrot').value = String(Math.min(+S.wsRot || 0, Math.max(0, L.length - 1))); }
@@ -1950,7 +1950,7 @@ function show(r) {
   document.body.classList.remove('nores');
   if (r.ws) return showWS(r);
   setStale(false);
-  $('dps').textContent = f0(r.dps); $('stDps').textContent = f0(r.dps) + ' DPS';
+  $('dps').textContent = f0(r.dps); $('stDps').innerHTML = f0(r.dps) + '<small>DPS</small>';
   const st = r.st;
   const mel = isMel(); $('manaBox').hidden = mel;
   const figs = mel ? [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`,'rango probable de tu DPS (95 %)'],[f0(r.dps * S.dur),'daño total en todo el combate'],[f1(r.crit) + ' %',SPC.critFig()],[f1(r.hitC * 100) + ' %','probabilidad de que tus ataques automáticos no fallen'],[f0(st.ap),SPC.ranged ? 'poder de ataque a distancia con buffs' : 'poder de ataque con buffs'],[f1((1 - st.armorMult) * 100) + ' %','daño físico que absorbe la armadura del jefe']] : [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`,'rango probable de tu DPS (95 %)'],[f0(r.dps * S.dur),'daño total en todo el combate'],[f1(st.crit) + ' %',SPC.critFig()],[f1(r.hitC * 100) + ' %','probabilidad de impactar al objetivo'],[f0(st.sp),'poder con hechizos con buffs'],[f1(r.oom) + ' s','segundos parado sin maná']].concat(S.enc === 'onyxia' ? [[f1(r.mech) + ' s','parado por mecánicas']] : []);
@@ -1974,7 +1974,7 @@ function abIc(k) { const a = (typeof WSAB !== 'undefined' && WSAB[k]) || []; if 
 // Resultado del motor de WoWSims: cifras, estadísticas finales y desglose por habilidad.
 function showWS(r) {
   setStale(false); $('manaBox').hidden = true;
-  $('dps').textContent = f0(r.dps); $('stDps').textContent = f0(r.dps) + ' DPS';
+  $('dps').textContent = f0(r.dps); $('stDps').innerHTML = f0(r.dps) + '<small>DPS</small>';
   const mel = isMel(), fs = (r.ps && r.ps.finalStats) || { stats: [], pseudoStats: [] }, st = fs.stats || [], ps = fs.pseudoStats || [];
   const crit = mel ? (SPC.ranged ? ps[25] : ps[14]) : ps[15], hit = mel ? (SPC.ranged ? ps[24] : ps[12]) : ps[13];
   const figs = [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`, 'rango probable de tu DPS (95 %)'], [f0(r.dps * S.dur), 'daño total en todo el combate'],
@@ -2406,6 +2406,18 @@ $('bRot').addEventListener('click', () => { showTab('r'); runRots(); });
 $('bCmp').addEventListener('click', () => { showTab('o'); runCmp(); });
 $('bConsApply').addEventListener('click', () => { if (!recCons) return; S.cons = Object.assign({}, recCons); save(); render(); $('bConsApply').hidden = true; simAll(); });
 $('bImp').addEventListener('click', importText);
+// Resúmenes de las tarjetas plegables
+function foldSum() {
+  const on = sel => [...document.querySelectorAll(sel + ' input[type=checkbox]:checked, ' + sel + ' input[type=radio]:checked')];
+  const ics = L => L.map(x => (x.closest('label, .bsq') || x.parentNode).querySelector('img')).filter(Boolean).slice(0, 14).map(im => `<img src="${im.src}" alt="">`).join('');
+  const b = on('#buffs'), c = on('#consc');
+  $('bcSum').innerHTML = `<span class="fic">${ics(b.concat(c))}</span><span>${b.length} buffs · ${c.length} consumibles</span>`;
+  const e = $('enc'), t = $('tlvl');
+  $('cmbSum').innerHTML = `<span>${escH(e.options[e.selectedIndex] ? e.options[e.selectedIndex].text.replace(/ \(.*\)/, '') : '')} · ${escH($('dur').value || '')} s · nivel ${escH(t.value)} · ${escH($('iters').value)} combates</span>`;
+}
+['bcCard', 'cmbCard'].forEach(id => $(id).addEventListener('change', () => setTimeout(foldSum, 0)));
+new MutationObserver(() => foldSum()).observe($('buffs'), { childList: true, subtree: true });
+new MutationObserver(() => foldSum()).observe($('consc'), { childList: true, subtree: true });
 $('bBack').addEventListener('click', () => { IMPGEN++; blankChar(); save(); render(); window.scrollTo(0, 0); });
 $('tplList').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (!b) return; $('imp').value = ''; importWowsims(JSON.stringify(WSPROF[b.dataset.tpl])); window.scrollTo(0, 0); });
 $('pMeta').addEventListener('click', e => { if (e.target.closest('#bGender')) { S.gender = S.gender === 'f' ? 'm' : 'f'; save(); render(); const g = $('bGender'); if (g) { g.focus(); showTT(g); } } });
