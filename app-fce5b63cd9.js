@@ -1866,7 +1866,6 @@ function deltaTxt(a, b) {
 }
 function updBars() { if (typeof config !== 'function') return; let g, gb, st; try { g = statsWith(0, 0); gb = statsWith(1, 0); st = statsWith(1, 1); } catch (e) { return; }
   const base = { 60: 96, 61: 95, 62: 94, 63: 83 }[S.tlvl] || 83, cap = 99 - base;
-  const reg = x => 0.25 * Math.min(x.spi, 50) + 0.125 * Math.max(x.spi - 50, 0) + x.mp5 / 5;
   const seg = (v, max) => Math.max(0, Math.min(100, v / max * 100));
   const bar = (lab, vals, max, txt, cls, sub) => { const [a, b2, c2] = vals.map(v => Math.min(v, max)); const w1 = seg(a, max), w2 = seg(b2, max) - w1, w3 = seg(c2, max) - w1 - w2;
     return `<div class="cb"><div class="cbl"><span>${lab}</span><b>${txt}</b></div><div class="cbt" role="meter" aria-label="${lab}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.round(vals[2] * 10) / 10}"><i class="${cls}" style="width:${w1}%"></i><i class="sB" style="width:${Math.max(0, w2)}%"></i><i class="sC" style="width:${Math.max(0, w3)}%"></i></div><div class="sub">${sub}</div></div>`; };
@@ -1946,23 +1945,9 @@ function config(over, cons) {
   return c;
 }
 const f0 = x => Math.round(x).toLocaleString('es-ES'), f1 = x => x.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1}), f2 = x => x.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
-function show(r) {
-  document.body.classList.remove('nores');
-  if (r.ws) return showWS(r);
-  setStale(false);
-  $('dps').textContent = f0(r.dps); $('stDps').innerHTML = f0(r.dps) + '<small>DPS</small>';
-  const st = r.st;
-  const mel = isMel(); $('manaBox').hidden = mel;
-  const figs = mel ? [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`,'rango probable de tu DPS (95 %)'],[f0(r.dps * S.dur),'daño total en todo el combate'],[f1(r.crit) + ' %',SPC.critFig()],[f1(r.hitC * 100) + ' %','probabilidad de que tus ataques automáticos no fallen'],[f0(st.ap),SPC.ranged ? 'poder de ataque a distancia con buffs' : 'poder de ataque con buffs'],[f1((1 - st.armorMult) * 100) + ' %','daño físico que absorbe la armadura del jefe']] : [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`,'rango probable de tu DPS (95 %)'],[f0(r.dps * S.dur),'daño total en todo el combate'],[f1(st.crit) + ' %',SPC.critFig()],[f1(r.hitC * 100) + ' %','probabilidad de impactar al objetivo'],[f0(st.sp),'poder con hechizos con buffs'],[f1(r.oom) + ' s','segundos parado sin maná']].concat(S.enc === 'onyxia' ? [[f1(r.mech) + ' s','parado por mecánicas']] : []);
-  $('figs').innerHTML = figs.map(f => `<div class="fig1"><b class="num" style="text-align:left">${f[0]}</b><span>${f[1]}</span></div>`).join('');
-  $('meta').textContent = mel ? `${f0(r.iters)} combates de ${S.dur} s contra un jefe de nivel 63 con 3731 de armadura. Fuerza ${f0(st.str)}, agilidad ${f0(st.agi)}.` : `${f0(r.iters)} combates de ${S.dur} s contra ${S.enc === 'onyxia' ? 'Onyxia' : 'un objetivo'} de nivel ${S.tlvl}. Maná total ${f0(st.mana)}, intelecto ${f0(st.int)}.`;
-  const tot = Object.entries(r.agg).reduce((a, [k, x]) => a + (SPX[k] ? (x.dmg || 0) + (x.dot || 0) : 0), 0) || 1;
-  const rows = Object.entries(r.agg).filter(([k, a]) => SPX[k] && (a.dmg + a.dot) > 0).sort((a, b) => (b[1].dmg + b[1].dot) - (a[1].dmg + a[1].dot));
-  $('brk').innerHTML = rows.map(([k, a]) => { const d = a.dmg + a.dot, p = d / tot * 100;
-    const tc = a.tcrits || 0, cd = a.hits + (tc ? a.ticks : 0), crit = SPX[k].max > 0 && cd ? ` · crítico ${f1((a.crits + tc) / cd * 100)} %` : '';
-    return `<div class="row"><div class="sname">${SPIC[k] ? `<img class="sic" src="${SPIC[k]}" alt="">` : ''}<div>${SPX[k].name}<div class="sub">${a.casts ? `${f1(a.casts / r.iters)} lanz.${crit} · fallos ${f1(a.miss / Math.max(1, a.casts) * 100)} %` : 'efecto de otros hechizos'}</div></div></div><div class="bar" aria-hidden="true"><i style="width:${p}%;background:${COL[k]}"></i></div><div class="num">${f0(d / r.iters / S.dur)}<div class="sub">${f1(p)} %</div></div></div>`; }).join('') || '<p class="sub">Sin daño: revisa la rotación.</p>';
-  if (!mel) drawMana(r);
-}
+// Iconos de las cifras del resultado
+const FIC = {dmg: ICS[1576], crit: ICS[1577], hit: ICS[1578], sp: ICS[1579], ap: ICS[1580], rap: ICS[1581], oom: ICS[1582], str: ICS[1583]};
+function show(r) { document.body.classList.remove('nores'); showWS(r); }
 let lastMana = null;
 // Icono y color de escuela de cada habilidad (WSAB generado en gen_ws.py).
 const SCHC = { 1: '#c8a46e', 2: '#ffe680', 4: '#ff7d0a', 8: '#4dd94d', 16: '#69ccf0', 32: '#9482c9', 64: '#f58cff' };
@@ -1977,12 +1962,14 @@ function showWS(r) {
   $('dps').textContent = f0(r.dps); $('stDps').innerHTML = f0(r.dps) + '<small>DPS</small>';
   const mel = isMel(), fs = (r.ps && r.ps.finalStats) || { stats: [], pseudoStats: [] }, st = fs.stats || [], ps = fs.pseudoStats || [];
   const crit = mel ? (SPC.ranged ? ps[25] : ps[14]) : ps[15], hit = mel ? (SPC.ranged ? ps[24] : ps[12]) : ps[13];
-  const figs = [[`${f0(r.dps - r.err)}–${f0(r.dps + r.err)}`, 'rango probable de tu DPS (95 %)'], [f0(r.dps * S.dur), 'daño total en todo el combate'],
-    [f1(crit || 0) + ' %', mel ? 'probabilidad de crítico (hoja de personaje, con buffs)' : 'probabilidad de crítico con hechizos (con buffs)'],
-    [f1(hit || 0) + ' %', mel ? 'golpe con ataques (con buffs)' : 'golpe con hechizos (con buffs)'],
-    mel ? [f0(st[SPC.ranged ? 15 : 14] || 0), SPC.ranged ? 'poder de ataque a distancia con buffs' : 'poder de ataque con buffs'] : [f0(st[5] || 0), 'poder con hechizos con buffs'],
-    mel && !SPC.mana ? [f0(st[0] || 0) + ' / ' + f0(st[1] || 0), 'fuerza / agilidad con buffs'] : [f1(r.oom) + ' s', 'tiempo medio sin maná']];
-  $('figs').innerHTML = figs.map(f => `<div class="fig1"><b class="num" style="text-align:left">${f[0]}</b><span>${f[1]}</span></div>`).join('');
+  const cap = mel ? 8 : 99 - ({ 60: 96, 61: 95, 62: 94, 63: 83 }[S.tlvl] || 83), left = cap - (hit || 0);
+  const tile = (ic, lab, v, sub, pct, cls) => `<div class="fgt${cls ? ' ' + cls : ''}"><img src="${FIC[ic]}" alt=""><div><span>${lab}</span><b>${v}</b>${pct == null ? '' : `<i class="fgm" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></i>`}<small>${sub}</small></div></div>`;
+  $('figs').innerHTML = `<div class="fgd"><img src="${PIC[SPC.specIcon]}" alt=""><div><span>Rango de DPS</span><b>${f0(r.dps - r.err)}–${f0(r.dps + r.err)}</b><small>media ${f0(r.dps)} · 95 % de confianza</small></div></div>`
+    + tile('dmg', 'Daño total', f0(r.dps * S.dur), `en ${f0(S.dur)} s de combate`)
+    + tile('crit', mel ? 'Crítico' : 'Crítico con hechizos', f1(crit || 0) + ' %', 'con buffs', crit || 0)
+    + tile('hit', mel ? 'Golpe' : 'Golpe con hechizos', f1(hit || 0) + ' %', left > 0.05 ? `faltan ${f1(left)} % para el tope (${cap} %)` : `tope de ${cap} % alcanzado`, (hit || 0) / cap * 100, left > 0.05 ? '' : 'ok')
+    + (mel ? tile(SPC.ranged ? 'rap' : 'ap', SPC.ranged ? 'Poder a distancia' : 'Poder de ataque', f0(st[SPC.ranged ? 15 : 14] || 0), 'con buffs') : tile('sp', 'Poder con hechizos', f0(st[5] || 0), 'con buffs'))
+    + (mel && !SPC.mana ? tile('str', 'Fuerza / Agilidad', f0(st[0] || 0) + ' / ' + f0(st[1] || 0), 'con buffs') : tile('oom', 'Sin maná', f1(r.oom) + ' s', r.oom < 0.05 ? 'te llega el maná' : 'de media por combate', null, r.oom < 0.05 ? 'ok' : r.oom > 5 ? 'bad' : ''));
   $('meta').textContent = `${f0(r.iters)} combates de ${S.dur} s (±5 s) contra un jefe de nivel ${S.tlvl}, simulados con el motor de WoWSims Forever y su lista de prioridad para ${SPC.spec}.`;
   const rows = {}, add = (a, pre) => { const id = a.id || {}, t = a.targets || [], dmg = t.reduce((x, y) => x + (y.damage || 0), 0); if (dmg <= 0) return;
     const key = pre + (id.spellId ? 's' + id.spellId : id.itemId ? 'i' + id.itemId : 'o' + id.otherId) + (id.tag ? '#' + id.tag : '');
@@ -1993,6 +1980,7 @@ function showWS(r) {
   const list = Object.values(rows).sort((a, b) => b.dmg - a.dmg), tot = list.reduce((a, x) => a + x.dmg, 0) || 1, mx = list.length ? list[0].dmg : 1, it = r.iters;
   $('brk').innerHTML = list.map((x, i) => { const p = x.dmg / tot * 100;
     return `<div class="row"><div class="sname">${abIc(x.k)}<div>${escH(x.nm)}<div class="sub">${x.casts ? f1(x.casts / it) + ' lanz.' : f1(x.land / it) + ' golpes'}${x.land ? ' · crítico ' + f1(x.crits / x.land * 100) + ' %' : ''}${x.miss ? ' · fallos ' + f1(x.miss / Math.max(1, x.miss + x.land) * 100) + ' %' : ''}</div></div></div><div class="bar" aria-hidden="true"><i style="width:${x.dmg / mx * 100}%;background:${abCol(x.k)}"></i></div><div class="num">${f0(r.dps * x.dmg / tot)}<div class="sub">${f1(p)} %</div></div></div>`; }).join('');
+  if (list.length) $('figs').insertAdjacentHTML('beforeend', `<div class="fgt">${abIc(list[0].k)}<div><span>Lo que más pega</span><b class="nm">${escH(list[0].nm)}</b><small>${f1(list[0].dmg / tot * 100)} % de tu daño</small></div></div>`);
 }
 // Nombres en español de las habilidades más comunes (WoWSims da el nombre en inglés).
 const WSES = { OtherActionAttack: 'Ataque automático', OtherActionShoot: 'Disparo automático', 'Starfire': 'Fuego estelar', 'Wrath': 'Cólera', 'Moonfire': 'Fuego lunar', 'Insect Swarm': 'Enjambre de insectos',
@@ -2041,8 +2029,8 @@ let busy = false;
 function setStale(v) { $('stale').hidden = !v; document.querySelector('.colR').classList.toggle('isStale', v); }
 function setBusy(b) { busy = b; $('bSim').disabled = b; $('bW').disabled = b; $('bRot').disabled = b; $('bCmp').disabled = b; }
 const GAIN = {};
-const TABS = ['res', 'w', 'r', 'o'];
-function showTab(k) { TABS.forEach(t => { const on = t === k; $('tab-' + t).setAttribute('aria-selected', on); $('tab-' + t).tabIndex = on ? 0 : -1; $('pan-' + t).hidden = !on; }); if (k === 'res') drawMana(); if (k === 'o') oFill(); }
+const TABS = ['w', 'r', 'o'];
+function showTab(k) { if (k === 'res') { drawMana(); return; } TABS.forEach(t => { const on = t === k; $('tab-' + t).setAttribute('aria-selected', on); $('tab-' + t).tabIndex = on ? 0 : -1; $('pan-' + t).hidden = !on; }); if (k === 'res') drawMana(); if (k === 'o') oFill(); }
 // Lanza varias simulaciones a la vez (el motor las reparte entre sus hilos) y mueve la barra de progreso.
 async function par(jobs) { let done = 0; $('prog').style.width = '3%';
   return Promise.all(jobs.map(j => j().then(v => { done++; $('prog').style.width = (done / jobs.length * 100) + '%'; return v; }))); }
@@ -2121,6 +2109,8 @@ function oCands(slot, mhId) {
     out.push({ id: +k, d, sc: oScore(d) }); }
   return out;
 }
+// ¿El origen z (zona del botín, o q/c/v/r/p) entra en el filtro Origen?
+const oInSrc = src => z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
 function oFill() { const inp = $('oSlot'), IT = S.items || [], has = s => IT.some(x => x.slot === s), get = s => IT.find(x => x.slot === s);
   const ic = it => `<img src="${IIMG[IICON[it.id]] || IIMG.inv_misc_questionmark}" alt="" style="--q:${QC[IQ[it.id] || 1] || '#9d9d9d'}">`;
   const wc = has('main_hand') && (oCands('off_hand', -1).length || has('off_hand'));
@@ -2148,7 +2138,7 @@ async function runCmp() {
   if (['tpair', 'rpair', 'wcombo'].includes($('oSlot').value)) return runCombo($('oSlot').value);
   const slot = $('oSlot').value, src = $('oSrc').value, cur = (S.items || []).find(x => x.slot === slot);
   if (!slot || !cur) { $('cmp').innerHTML = '<p class="sub">Elige un hueco.</p>'; return; }
-  const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
+  const inSrc = oInSrc(src);
   let L = oCands(slot).filter(x => x.id !== cur.id && inSrc(x.d.z));
   if (!L.length) { $('cmp').innerHTML = `<p class="sub">${slot === 'off_hand' ? 'No hay objetos para la mano izquierda con tu arma actual.' : 'No hay objetos de ese origen para este hueco.'}</p>`; return; }
   // Si hay muchos, se simulan los que mejor pinta tienen (y siempre los abalorios sin estadísticas, que valen por su efecto).
@@ -2169,7 +2159,7 @@ async function runCmp() {
   $('oTitle').textContent = best.id === cur.id ? 'Lo que llevas es lo mejor para ' + (SLOTN[slot] || slot).toLowerCase() : 'Mejor para ' + (SLOTN[slot] || slot).toLowerCase() + ': ' + (ESN[best.id] || INAME[best.id][0]) + ' (+' + f1(best.dps - base) + ' DPS)';
   $('cmp').innerHTML = res.map(r => { const q = IQ[r.id] || 1, img = IIMG[IICON[r.id]] || IIMG.inv_misc_questionmark, dd = r.dps - base, isC = r.id === cur.id, d = ISTAT[r.id] || {};
     return `<div class="ocrow${isC ? ' cur' : ''}"><span class="gsq" style="--q:${QC[q]}" tabindex="0" data-tt="o${r.id}"><img src="${img}" alt=""></span><div><div style="color:${QC[q]}">${escH(ESN[r.id] || (INAME[r.id] || [])[0] || r.id)}</div><div class="sub">${[isC ? 'Lo que llevas' : escH(oSrcName(d.z)), 'nivel ' + ((INAME[r.id] || [])[1] || '?')].filter(Boolean).join(' · ')}${slot === 'main_hand' && d.h === 4 && !isC && (S.items || []).some(x => x.slot === 'off_hand') ? ' · a dos manos, sin mano izquierda' : ''} · ${f0(r.dps)} DPS</div></div>
-      <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd >= 0 ? 'var(--gold)' : '#7a3a2a'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${isC ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
+      <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd > 0.5 ? 'var(--up)' : dd < -0.5 ? '#c0392b' : '#8a7442'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${isC ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
     + `<p class="note">${f0(res.n)} combates por objeto, con los mismos números aleatorios para todos; diferencias de menos de ${f1(Math.max(1, (res[0].err || 0)))} DPS son prácticamente un empate. Se mantiene el encantamiento de tu objeto. Solo objetos disponibles ya en Forever, de calidad rara o mejor.</p>`;
   setBusy(false);
 }
@@ -2177,7 +2167,7 @@ async function runCmp() {
 // Resultado: lista de prioridades (cada objeto con lo que ganas al ponértelo en lugar de lo tuyo).
 async function runAll() {
   const src = $('oSrc').value, IT = S.items || [];
-  const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
+  const inSrc = oInSrc(src);
   const slots = IT.filter(x => x.slot in OSLOTT || ['main_hand', 'off_hand', 'ranged'].includes(x.slot));
   const mk = (cur, id) => { const d = ISTAT[id] || {}, it = Object.assign({}, cur, { id, name: ESN[id] || (INAME[id] || [])[0] || 'Objeto ' + id, ilvl: (INAME[id] || [])[1], rs: 0 });
     let items = IT.map(x => x.slot === cur.slot ? it : x); if (cur.slot === 'main_hand' && d.h === 4) items = items.filter(x => x.slot !== 'off_hand'); return items; };
@@ -2215,7 +2205,7 @@ async function runAll() {
     const alt = a.slice(1, 2).map(o => `<div class="oalt">o también ${sq(o.x.id, ' sm')}<span style="color:${QC[IQ[o.x.id] || 1]}">${escH(nm(o.x.id))}</span> · ${escH(oSrcName((ISTAT[o.x.id] || {}).z) || 'Botín')} · +${f1(o.g)}</div>`).join('');
     return `<div class="ocrow og${tie ? ' tie' : ''}"><div class="orank">${i + 1}</div><div class="oswap">${sq(cur.id, ' old')}<span class="oarr" aria-hidden="true">›</span>${sq(id)}</div>
       <div><div class="oslh">${escH(SLOTN[sl] || sl)}</div><div style="color:${QC[IQ[id] || 1]}">${escH(nm(id))}</div><div class="sub">${escH(oSrcName(d.z) || 'Botín')} · nivel ${(INAME[id] || [])[1] || '?'}${sl === 'main_hand' && d.h === 4 && IT.some(x => x.slot === 'off_hand') ? ' · a dos manos, sin mano izquierda' : ''}</div>${alt}</div>
-      <div class="bar"><i style="width:${r.g / mx * 100}%;background:var(--gold)"></i></div><div class="num ${tie ? '' : 'up'}">+${f1(r.g)}</div></div>`; }).join('')
+      <div class="bar"><i style="width:${r.g / mx * 100}%;background:var(--up)"></i></div><div class="num ${tie ? '' : 'up'}">+${f1(r.g)}</div></div>`; }).join('')
     + (G.length ? `<p class="note">Cada fila es un hueco, de más a menos importante, con lo que llevas y lo mejor que puedes conseguir. ${G.some(g => g.a[0].g < err) ? `Las barras más apagadas ganan menos de ${f1(err)} DPS: casi un empate. ` : ''}Pulsa un hueco arriba para ver todas las opciones de ese hueco.</p>` : '');
   setBusy(false);
 }
@@ -2223,7 +2213,7 @@ async function runAll() {
 // Primera pasada: cada objeto por separado, para quedarse con los mejores; segunda: todas las combinaciones de esos.
 async function runCombo(kind) {
   const src = $('oSrc').value, IT = S.items || [], get = s => IT.find(x => x.slot === s);
-  const inSrc = z => src === 'all' || (src === 'raid' ? ORAID.includes(z) : src === 'dun' ? typeof z === 'number' && !ORAID.includes(z) : src === 'other' ? ['q', 'c', 'v', 'r'].includes(z) : String(z) === src);
+  const inSrc = oInSrc(src);
   const nm = id => ESN[id] || (INAME[id] || [])[0] || 'Objeto ' + id;
   const top = (L, k) => { const nost = L.filter(x => x.sc <= 0 && x.d.t === 12).sort((a, b) => (INAME[b.id][1] || 0) - (INAME[a.id][1] || 0)).slice(0, 6);
     return [...new Set(L.filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, k).concat(nost))]; };
@@ -2270,7 +2260,7 @@ async function runCombo(kind) {
   const shown = res.slice(0, 20); if (!shown.some(r => r.cur)) shown.push(res.find(r => r.cur));
   $('cmp').innerHTML = shown.map(r => { const dd = r.dps - base;
     return `<div class="ocrow oc2${r.cur ? ' cur' : ''}"><span class="ocic">${r.ids.map(ic).join('')}</span><div><div>${r.ids.map(id => `<span style="color:${QC[IQ[id] || 1]}">${escH(nm(id))}</span>`).join(' + ')}</div><div class="sub">${r.cur ? 'Lo que llevas · ' : ''}${kind === 'wcombo' ? (r.ids.length === 1 ? 'dos manos · ' : 'una mano + mano izquierda · ') : ''}${f0(r.dps)} DPS</div></div>
-      <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd >= 0 ? 'var(--gold)' : '#7a3a2a'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${r.cur ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
+      <div class="bar"><i style="width:${Math.abs(dd) / mx * 100}%;background:${dd > 0.5 ? 'var(--up)' : dd < -0.5 ? '#c0392b' : '#8a7442'}"></i></div><div class="num ${dd > 0.5 ? 'up' : dd < -0.5 ? 'dn' : ''}">${r.cur ? '–' : (dd >= 0 ? '+' : '−') + f1(Math.abs(dd))}</div></div>`; }).join('')
     + `<p class="note">Primero se prueba cada objeto por separado y luego se combinan los mejores: ${res.length} combinaciones, ${f0(res.n)} combates cada una, con los mismos números aleatorios para todas. Diferencias de menos de ${f1(Math.max(1, res[0].err || 0))} DPS son prácticamente un empate. Se mantienen tus encantamientos.</p>`;
   setBusy(false);
 }
